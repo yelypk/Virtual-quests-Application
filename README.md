@@ -23,7 +23,7 @@ The Compose stack is **development only**. PostgreSQL data is in a named volume 
 
 ## Local development without Docker
 
-Install PHP 8.4 (PDO SQLite, mbstring, XML, fileinfo, OpenSSL, curl, ZIP), Composer 2 and Node.js 22+.
+Install PHP 8.4 (PDO SQLite, mbstring, XML, fileinfo, OpenSSL, curl, ZIP, GD with JPEG/PNG/WebP support), Composer 2 and Node.js 22+.
 
 Backend (terminal 1):
 
@@ -37,7 +37,7 @@ php artisan migrate
 php artisan serve
 ```
 
-For multimedia uploads, apply the limits in `backend/dev.ini` to your active PHP configuration. The Docker development image applies these limits automatically.
+For multimedia uploads, enable GD and apply the limits in `backend/dev.ini` to your active PHP configuration. See [Media security](docs/MEDIA_SECURITY.md) for upload quotas and remaining limitations. Video uploads require the isolated [video worker](docs/VIDEO_SECURITY.md); other uploads work without it. The Docker development image applies these limits automatically.
 
 Frontend (terminal 2):
 

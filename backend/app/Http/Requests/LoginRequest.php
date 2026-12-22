@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Rules\BcryptPassword;
 use App\Rules\TextInput;
 
 class LoginRequest extends CredentialsRequest
@@ -11,7 +10,7 @@ class LoginRequest extends CredentialsRequest
     {
         return [
             'email' => ['bail', 'required', new TextInput, 'email', 'max:254'],
-            'password' => ['bail', 'required', new TextInput, new BcryptPassword],
+            'password' => ['bail', 'required', new TextInput, 'max:256'],
         ];
     }
 }

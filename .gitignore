@@ -10,3 +10,7 @@
 **/*.sqlite-*
 **/.phpunit.result.cache
 .DS_Store
+
+# Python worker bytecode
+__pycache__/
+*.pyc

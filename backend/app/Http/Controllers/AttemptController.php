@@ -20,10 +20,8 @@ class AttemptController extends Controller
         return new AttemptResource($this->service->start($request->user(), $quest));
     }
 
-    public function show(Request $request, Attempt $attempt)
+    public function show(Attempt $attempt)
     {
-        $this->authorizeOwner($request, $attempt);
-
         return new AttemptResource($this->service->status($attempt));
     }
 
@@ -34,10 +32,8 @@ class AttemptController extends Controller
         return new AttemptResource($this->service->answer($attempt, $taskId, $data['value']));
     }
 
-    public function finish(Request $request, Attempt $attempt)
+    public function finish(Attempt $attempt)
     {
-        $this->authorizeOwner($request, $attempt);
-
         return new AttemptResource($this->service->finish($attempt));
     }
 
@@ -53,20 +49,15 @@ class AttemptController extends Controller
 
     public function history(PaginationRequest $request)
     {
-        $userId = $request->user()->id;
-        foreach (Attempt::where('user_id', $userId)->whereNull('finished_at')->where('expires_at', '<=', now())->cursor() as $attempt) {
+        $user = $request->user();
+        foreach ($user->attempts()->whereNull('finished_at')->where('expires_at', '<=', now())->cursor() as $attempt) {
             $this->service->status($attempt);
         }
-        $attempts = Attempt::where('user_id', $userId)->with('quest')->latest('started_at')->paginate(20);
+        $attempts = $user->attempts()->with('quest')->latest('started_at')->paginate(20);
 
         return $attempts->through(fn ($attempt) => [
             'id' => $attempt->id, 'quest_id' => $attempt->quest_id, 'title' => $attempt->quest->title,
             'finished_at' => $attempt->finished_at?->toISOString(), 'score' => $attempt->score, 'rating' => $attempt->rating,
         ]);
-    }
-
-    private function authorizeOwner(Request $request, Attempt $attempt): void
-    {
-        abort_unless($attempt->user_id === $request->user()->id, 403);
     }
 }

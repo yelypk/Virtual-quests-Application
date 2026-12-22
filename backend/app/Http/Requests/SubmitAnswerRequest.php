@@ -4,8 +4,9 @@ namespace App\Http\Requests;
 
 use App\Support\AnswerPayload;
 use Closure;
+use Illuminate\Foundation\Http\FormRequest;
 
-class SubmitAnswerRequest extends OwnedAttemptRequest
+class SubmitAnswerRequest extends FormRequest
 {
     public function rules(): array
     {

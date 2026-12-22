@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type PointerEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../../shared/api';
+import { checkMedia, IMAGE_TYPES, MEDIA_TYPES, MAX_QUEST_MEDIA_BYTES } from '../../shared/media';
 import type { AnswerType, Item, Point, Quest, Region, TaskDraft } from '../../shared/types';
 
 function newTask(): TaskDraft {
@@ -21,17 +22,31 @@ function RegionPicker({ file, region, onChange }: { file: File; region: Region |
   </div></div>;
 }
 function TaskEditor({ task, index, onChange, onRemove, removable }: { task: TaskDraft; index: number; onChange: (next: TaskDraft) => void; onRemove: () => void; removable: boolean }) {
+  const [mediaError, setMediaError] = useState('');
   function patch(fields: Partial<TaskDraft>) { onChange({ ...task, ...fields }); }
   return <section className="panel form-stack">
     <div className="section-head"><h2>Завдання {index + 1}</h2><button type="button" className="ghost danger" disabled={!removable} onClick={onRemove}>Видалити</button></div>
     <label>Назва<input required maxLength={120} value={task.title} onChange={e => patch({ title: e.target.value })} /></label>
     <label>Запитання<textarea required maxLength={2000} value={task.question} onChange={e => patch({ question: e.target.value })} /></label>
-    <label>Тип відповіді<select value={task.answer_type} onChange={e => { const type = e.target.value as AnswerType; patch({ answer_type: type, value: type === 'boolean' ? true : '', region: null }); }}>
+    <label>Тип відповіді<select value={task.answer_type} onChange={e => { const type = e.target.value as AnswerType; setMediaError(''); patch({ answer_type: type, value: type === 'boolean' ? true : '', region: null, media: null }); }}>
       <option value="choice">Вибір відповіді</option><option value="text">Вільна відповідь</option><option value="boolean">Так / Ні</option><option value="image_point">Пошук на зображенні</option>
     </select></label>
     <label>Медіафайл {task.answer_type === 'image_point' ? '(обов’язково зображення)' : '(необов’язково)'}
-      <input key={task.answer_type} type="file" accept={task.answer_type === 'image_point' ? 'image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,video/mp4,video/webm'} onChange={e => patch({ media: e.target.files?.[0] ?? null, region: null })} />
+      <input key={task.answer_type} type="file" accept={task.answer_type === 'image_point' ? IMAGE_TYPES : MEDIA_TYPES} onChange={e => {
+        setMediaError('');
+        const file = e.target.files?.[0] ?? null;
+        try {
+          if (file) checkMedia(file, task.answer_type === 'image_point' ? 'image' : 'task');
+          patch({ media: file, region: null });
+        } catch (err) {
+          e.target.value = '';
+          setMediaError(errorMessage(err));
+          patch({ media: null, region: null });
+        }
+      }} />
+      <span className="muted">Зображення до 8 МіБ, 4096 × 4096 (до 12 Мп); одне відео на квест до 20 МіБ і 30 с. Разом до 40 МіБ на квест.</span>
     </label>
+    {mediaError && <p className="error" role="alert">{mediaError}</p>}
     {task.media && <div className="muted">{task.media.name} <button type="button" className="ghost" onClick={() => patch({ media: null, region: null })}>Прибрати</button></div>}
     {task.answer_type === 'choice' && <fieldset><legend>Варіанти — виберіть правильний</legend>{task.options.map((option, i) => <div key={i} className="option-row">
       <input aria-label={'Правильний варіант ' + (i + 1)} type="radio" name={'correct-' + task.key} checked={task.value === String(i)} onChange={() => patch({ value: String(i) })} required />
@@ -54,11 +69,14 @@ export function QuestBuilder() {
       const form = new FormData(e.currentTarget);
       const body = new FormData();
       ['title', 'description', 'time_limit_seconds'].forEach(k => body.append(k, String(form.get(k))));
+      const total = tasks.reduce((sum, task) => sum + (task.media?.size ?? 0), 0);
+      if (total > MAX_QUEST_MEDIA_BYTES) throw new Error('Загальний розмір медіа перевищує 40 МіБ.');
+      if (tasks.filter(task => task.media?.type.startsWith('video/')).length > 1) throw new Error('Дозволено лише одне відео на квест.');
       for (const [i, task] of tasks.entries()) {
         const prefix = 'tasks[' + i + ']';
         body.append(prefix + '[title]', task.title); body.append(prefix + '[question]', task.question);
         body.append(prefix + '[answer_type]', task.answer_type);
-        if (task.media) { if (task.media.size > 20 * 1024 * 1024) throw new Error('Медіафайл перевищує 20 МБ.'); body.append(prefix + '[media]', task.media); }
+        if (task.media) { checkMedia(task.media, task.answer_type === 'image_point' ? 'image' : 'task'); body.append(prefix + '[media]', task.media); }
         if (task.answer_type === 'choice') {
           const choice = task.value === '' ? -1 : Number(task.value);
           if (!task.options[choice] || new Set(task.options.map(o => o.trim())).size !== task.options.length) throw new Error('Виберіть правильну відповідь та унікальні варіанти.');

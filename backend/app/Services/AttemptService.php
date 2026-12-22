@@ -15,7 +15,7 @@ class AttemptService
     {
         abort_unless($quest->tasks()->exists(), 422, 'This quest has no tasks.');
         $now = now();
-        $attempt = Attempt::firstOrCreate(['user_id' => $user->id, 'quest_id' => $quest->id], [
+        $attempt = $user->attempts()->firstOrCreate(['quest_id' => $quest->id], [
             'started_at' => $now, 'expires_at' => $now->copy()->addSeconds($quest->time_limit_seconds),
         ]);
 

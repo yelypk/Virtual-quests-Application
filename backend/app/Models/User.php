@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -35,6 +36,16 @@ class User extends Authenticatable
         'remember_token',
         'avatar_path',
     ];
+
+    public function quests(): HasMany
+    {
+        return $this->hasMany(Quest::class, 'owner_id');
+    }
+
+    public function attempts(): HasMany
+    {
+        return $this->hasMany(Attempt::class);
+    }
 
     /**
      * Get the attributes that should be cast.

@@ -3,8 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Rules\TextInput;
+use Illuminate\Foundation\Http\FormRequest;
 
-class SubmitReviewRequest extends OwnedAttemptRequest
+class SubmitReviewRequest extends FormRequest
 {
     public function rules(): array
     {

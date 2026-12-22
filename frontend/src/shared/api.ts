@@ -8,17 +8,38 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method || 'GET').toUpperCase();
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
-  if (!['GET', 'HEAD'].includes(method)) {
-    // Refresh after session rotation (login/logout); no token stored in localStorage.
-    const csrf = await fetch('/api/v1/csrf', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    // Fetch the current synchronizer token; do not persist it or retry writes automatically.
+    const csrf = await fetch('/api/v1/csrf', {
+      credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+      headers: { Accept: 'application/json' },
+    });
     if (!csrf.ok) throw new ApiError(csrf.status, 'Не вдалося перевірити сесію.');
-    headers.set('X-CSRF-TOKEN', (await csrf.json() as { token: string }).token);
+    const payload: unknown = await csrf.json().catch(() => null);
+    if (!payload || typeof payload !== 'object' || !('token' in payload)
+      || typeof payload.token !== 'string' || !payload.token) {
+      throw new ApiError(419, 'Не вдалося отримати токен захисту. Спробуйте ще раз.');
+    }
+    headers.set('X-CSRF-TOKEN', payload.token);
   }
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json');
-  const response = await fetch('/api/v1' + path, { ...init, headers, credentials: 'same-origin' });
+  const response = await fetch('/api/v1' + path, { ...init, headers, credentials: 'same-origin', cache: 'no-store', redirect: 'error' });
   if (response.status === 204) return undefined as T;
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 419) {
+      throw new ApiError(419, 'Токен захисту застарів. Повторіть дію.');
+    }
+    if (response.status === 413) {
+      throw new ApiError(413, 'Розмір запиту перевищує дозволений ліміт.');
+    }
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get('Retry-After'));
+      const message = Number.isFinite(seconds) && seconds > 0
+        ? `Забагато спроб. Спробуйте ще раз через ${Math.ceil(seconds)} с.`
+        : 'Забагато спроб. Спробуйте трохи пізніше.';
+      throw new ApiError(429, message);
+    }
     if (response.status === 401 && path !== '/me') window.dispatchEvent(new Event('session-expired'));
     const errors = payload.errors || {};
     const message = Object.values(errors).flat().join(' ') || payload.message || 'Помилка запиту.';

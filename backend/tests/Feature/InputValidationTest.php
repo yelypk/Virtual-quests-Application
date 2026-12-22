@@ -40,14 +40,14 @@ class InputValidationTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_bcrypt_password_length_is_checked_in_bytes_and_null_bytes_are_rejected(): void
+    public function test_password_length_and_null_bytes_are_validated(): void
     {
-        foreach ([str_repeat('a', 73), str_repeat('ї', 37), "Strong\0Password"] as $password) {
+        foreach ([str_repeat('a', 257), str_repeat('ї', 257), "Strong\0Password"] as $password) {
             $this->postJson('/api/v1/register', array_replace($this->registration(), ['password' => $password]))
                 ->assertUnprocessable()->assertJsonValidationErrors('password');
         }
         $this->assertDatabaseCount('users', 0);
-        $password = str_repeat('ї', 36);
+        $password = str_repeat('ї', 256);
         $this->postJson('/api/v1/register', array_replace($this->registration(), ['password' => $password]))
             ->assertCreated();
         $this->assertTrue(Hash::check($password, User::firstOrFail()->password));

@@ -12,7 +12,7 @@ class Attempt extends Model
 
     protected function casts(): array
     {
-        return ['started_at' => 'immutable_datetime', 'expires_at' => 'immutable_datetime', 'finished_at' => 'immutable_datetime', 'score' => 'float'];
+        return ['user_id' => 'integer', 'started_at' => 'immutable_datetime', 'expires_at' => 'immutable_datetime', 'finished_at' => 'immutable_datetime', 'score' => 'float'];
     }
 
     public function quest(): BelongsTo

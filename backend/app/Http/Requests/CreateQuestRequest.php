@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\AnswerType;
 use App\Rules\TextInput;
+use App\Security\PrivateMedia;
 use App\Support\AnswerPayload;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,7 +31,7 @@ class CreateQuestRequest extends FormRequest
             'tasks.*.solution.y1' => ['nullable', 'numeric', 'between:0,1'],
             'tasks.*.solution.x2' => ['nullable', 'numeric', 'between:0,1'],
             'tasks.*.solution.y2' => ['nullable', 'numeric', 'between:0,1'],
-            'tasks.*.media' => ['nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp,video/mp4,video/webm', 'max:20480'],
+            'tasks.*.media' => ['bail', 'nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp,video/mp4,video/webm', 'max:20480'],
         ];
     }
 
@@ -40,7 +41,15 @@ class CreateQuestRequest extends FormRequest
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
+            $total = 0;
+            $videos = 0;
             foreach ($this->input('tasks', []) as $i => $task) {
+                if ($file = $this->file("tasks.$i.media")) {
+                    $total += app(PrivateMedia::class)->inputBytes($file);
+                    if (app(PrivateMedia::class)->isVideo($file)) {
+                        $videos++;
+                    }
+                }
                 $solution = $task['solution'];
                 $value = $solution['value'] ?? null;
                 $ok = match ($task['answer_type']) {
@@ -60,6 +69,12 @@ class CreateQuestRequest extends FormRequest
                 if (! $ok) {
                     $validator->errors()->add("tasks.$i.solution", 'Invalid solution for the selected answer type.');
                 }
+            }
+            if ($videos > (int) config('media.videos_per_quest')) {
+                $validator->errors()->add('tasks', 'Only one video per quest is allowed.');
+            }
+            if ($total > (int) config('media.quest_bytes')) {
+                $validator->errors()->add('tasks', 'Total media size exceeds the quest limit.');
             }
         }];
     }

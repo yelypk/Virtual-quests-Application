@@ -5,12 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CreateQuestRequest;
 use App\Http\Requests\ListQuestsRequest;
 use App\Http\Resources\QuestResource;
-use App\Models\Attempt;
 use App\Models\Quest;
 use App\Models\Task;
+use App\Security\PrivateMedia;
 use App\Services\QuestService;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class QuestController extends Controller
 {
@@ -19,7 +17,7 @@ class QuestController extends Controller
         $filters = $request->validated();
         $query = Quest::query()->with('owner')->withCount('tasks')->withAvg('attempts', 'rating');
         if ($request->boolean('mine')) {
-            $query->where('owner_id', $request->user()->id);
+            $query->whereBelongsTo($request->user(), 'owner');
         }
         if (! empty($filters['search'])) {
             $query->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($filters['search']).'%']);
@@ -45,14 +43,10 @@ class QuestController extends Controller
             ->response()->setStatusCode(201);
     }
 
-    public function media(Request $request, Task $task)
+    public function media(Task $task, PrivateMedia $media)
     {
-        abort_unless($task->media_path && Storage::disk('local')->exists($task->media_path), 404);
-        abort_unless(Quest::whereKey($task->quest_id)->where('owner_id', $request->user()->id)->exists()
-            || Attempt::where('quest_id', $task->quest_id)->where('user_id', $request->user()->id)->exists(), 403);
+        abort_unless($task->media_type, 404);
 
-        return response()->file(Storage::disk('local')->path($task->media_path), [
-            'Content-Type' => $task->media_type, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $media->response($task->media_path, 'quest-media', $task->media_type);
     }
 }
