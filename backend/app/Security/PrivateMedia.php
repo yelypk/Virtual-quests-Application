@@ -234,7 +234,7 @@ final class PrivateMedia
             'Content-Disposition' => 'inline; filename="media.'.$types[$type].'"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'Content-Security-Policy' => ResponseHeaders::CSP,
             'Cross-Origin-Resource-Policy' => 'same-origin',
         ]);
     }

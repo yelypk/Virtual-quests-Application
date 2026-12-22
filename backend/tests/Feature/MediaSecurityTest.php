@@ -82,7 +82,7 @@ class MediaSecurityTest extends TestCase
             ->assertHeader('Content-Type', 'image/png')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Cross-Origin-Resource-Policy', 'same-origin')
-            ->assertHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+            ->assertHeader('Content-Security-Policy', "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; sandbox")
             ->assertHeaderContains('Content-Disposition', 'filename="media.png"')
             ->assertHeaderContains('Cache-Control', 'no-store');
     }

@@ -209,6 +209,8 @@ class SessionSecurityTest extends TestCase
 
         try {
             $this->browser($cookie)->getJson('/api/v1/csrf')->assertStatus(503)
+                ->assertHeader('X-Content-Type-Options', 'nosniff')
+                ->assertHeaderContains('Content-Security-Policy', "frame-ancestors 'none'")
                 ->assertHeader('Retry-After', '1')
                 ->assertHeaderContains('Cache-Control', 'no-store');
         } finally {
