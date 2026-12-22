@@ -1,31 +1,24 @@
 # Virtual Quests
 
-A platform for creating and completing interactive, timed multimedia quests. The original hackathon version used Spring Boot and Python; this rewrite uses Laravel and a TypeScript React SPA.
+A platform for creating and playing interactive, timed multimedia quests with text, multiple-choice, true/false and image-point challenges.
 
-## Stack
+**Stack:** PHP 8.4 / Laravel 12, React / TypeScript / Vite, PostgreSQL or SQLite, Docker and an isolated FFmpeg video worker.
 
-- PHP 8.4, Laravel 12, Composer
-- React 19, TypeScript, Vite (JavaScript configuration)
-- PostgreSQL 17 with Docker Compose; SQLite for quick local development and tests
-- Same-origin versioned JSON API, Laravel session authentication and CSRF protection
+## Run with Docker (recommended)
 
-## Quick start (Docker Desktop)
-
-From the root of the repository:
+From the project root, with Docker Desktop running:
 
 ```bash
 docker compose up --build
 ```
 
-Wait until the backend logs show that migrations have run and the frontend logs show the Vite URL. Open http://localhost:5173, register an account and create a quest.
+Open http://localhost:5173. Stop with `docker compose down` (keep the database volume).
 
-The Compose stack is **development only**. PostgreSQL data is in a named volume and uploaded media in `backend/storage/app/private`. Stop with `docker compose down` (do not add `-v` unless you intentionally want to delete the database).
+## Run locally
 
-## Local development without Docker
+Requires PHP 8.4 with PDO SQLite, GD and Laravel's required extensions, Composer 2, and Node.js 22.18+ or 24.
 
-Install PHP 8.4 (PDO SQLite, mbstring, XML, fileinfo, OpenSSL, curl, ZIP, GD with JPEG/PNG/WebP support), Composer 2 and Node.js 22.18+ or 24 LTS.
-
-Backend (terminal 1):
+Backend (first setup, fresh checkout):
 
 ```bash
 cd backend
@@ -37,9 +30,7 @@ php artisan migrate
 php artisan serve
 ```
 
-For multimedia uploads, enable GD and apply the limits in `backend/dev.ini` to your active PHP configuration. See [Media security](docs/MEDIA_SECURITY.md) for upload quotas and remaining limitations. Video uploads require the isolated [video worker](docs/VIDEO_SECURITY.md); other uploads work without it. The Docker development image applies these limits automatically.
-
-Frontend (terminal 2):
+Frontend (in another terminal):
 
 ```bash
 cd frontend
@@ -47,36 +38,8 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. Vite proxies `/api/*` to Laravel; no CORS workaround or old Heroku URL is required. To target a different Laravel address, set `API_PROXY_TARGET` before running Vite.
+Open http://127.0.0.1:5173. For video uploads use the full Docker stack or run `docker compose -f compose.video-local.yaml up --build -d` from the root and set `VIDEO_SPOOL_DIR` in `backend/.env` to the absolute path of `backend/storage/app/video-spool`. Apply the upload limits from `backend/dev.ini` to local PHP.
 
-## Verification
+Tests: `php artisan test` in `backend`; `npm run test:security` in `frontend`.
 
-```bash
-cd backend
-php artisan test
-# Optional formatting check:
-vendor/bin/pint --test
-cd ../frontend
-npm ci
-npm run test:security
-```
-
-The backend tests use an isolated in-memory SQLite database. The React build performs strict TypeScript checking before bundling.
-
-## Features
-
-- Email registration, login/logout, session restore and profile editing with optional avatar.
-- Searchable, paginated quest catalogue with rating and date sorting.
-- Atomic quest creation with ordered tasks, a time limit, four independent answer types (choice, text, true/false, image-point) and optional image/video files.
-- A resumable attempt per user and quest, server-authoritative time limit and answer grading, result history and ratings/reviews.
-- The UI remains Ukrainian.
-
-## Architecture and migration
-
-Read [Architecture and API](docs/ARCHITECTURE.md) for the design, request contracts, security decisions, legacy mapping and remaining work.
-
-No existing production accounts, quests or media are imported automatically. The new schema is independent of the old database. Use a fresh database. The prior version remains in the Git history, and the migration branch does not replace `main` until reviewed.
-
-## Deployment notes
-
-See [XSS and browser response security](docs/XSS_CSP.md) for enforced CSP on the built SPA, the preview smoke tests, and the production header include. Do not deploy Vite's development or preview server, the PHP built-in server, default Compose credentials or `APP_DEBUG=true` publicly. Build the SPA, serve its static files under the same HTTPS origin as Laravel's `/api`, configure the SPA history fallback, use a production PHP server, set `SESSION_SECURE_COOKIE=true`, and keep environment credentials and persistent private media outside the repository. The existing Heroku deployment is not modified by this rewrite.
+Development only. Do not expose the development servers or default credentials publicly.

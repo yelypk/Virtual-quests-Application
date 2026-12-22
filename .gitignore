@@ -14,3 +14,6 @@
 # Python worker bytecode
 __pycache__/
 *.pyc
+
+# Internal technical notes (kept outside the public repository).
+/docs/
