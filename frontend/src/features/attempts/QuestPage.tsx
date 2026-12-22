@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, duration, errorMessage, json } from '../../shared/api';
+import { taskMediaUrl } from '../../shared/mediaUrl';
 import type { AnswerValue, Attempt, Item, Point, Quest, Task } from '../../shared/types';
 
 function pretty(value: AnswerValue | null): string {
@@ -15,10 +16,11 @@ function TaskInput({ task, value, setValue, disabled }: { task: Task; value: Ans
     setValue({ x: (event.clientX - r.left) / r.width, y: (event.clientY - r.top) / r.height });
   }
   const point = value && typeof value === 'object' ? value as Point : null;
+  const mediaUrl = taskMediaUrl(task.media_url, task.id);
   return <>
-    {!task.media_url && task.media_type?.startsWith('video/') && <p className="error" role="status">Відео недоступне: автору потрібно повторно завантажити його.</p>}
-    {task.media_url && (task.media_type?.startsWith('video/') ? <video className="task-media" src={task.media_url} controls /> : <div className={'task-image ' + (task.answer_type === 'image_point' ? 'clickable' : '')}>
-      <img className="task-media" src={task.media_url} alt="Ілюстрація завдання" onClick={selectPoint} />
+    {!mediaUrl && task.media_type?.startsWith('video/') && <p className="error" role="status">Відео недоступне: автору потрібно повторно завантажити його.</p>}
+    {mediaUrl && (task.media_type?.startsWith('video/') ? <video className="task-media" src={mediaUrl} controls /> : <div className={'task-image ' + (task.answer_type === 'image_point' ? 'clickable' : '')}>
+      <img className="task-media" src={mediaUrl} alt="Ілюстрація завдання" onClick={selectPoint} />
       {point && <span className="point" style={{ left: point.x * 100 + '%', top: point.y * 100 + '%' }} />}
     </div>)}
     {task.answer_type === 'choice' && <fieldset className="answers" disabled={disabled}><legend>Виберіть відповідь</legend>{task.options?.map(o => <label className={value === o ? 'answer selected' : 'answer'} key={o}><input type="radio" name="answer" checked={value === o} onChange={() => setValue(o)} />{o}</label>)}</fieldset>}

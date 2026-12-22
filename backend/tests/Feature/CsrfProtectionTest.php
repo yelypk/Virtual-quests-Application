@@ -50,6 +50,8 @@ class CsrfProtectionTest extends TestCase
     private function rejected(TestResponse $response): void
     {
         $response->assertStatus(419)
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeaderContains('Content-Security-Policy', "frame-ancestors 'none'")
             ->assertHeaderContains('Cache-Control', 'no-store')
             ->assertExactJson(['message' => 'CSRF token mismatch. Request a new token and try again.']);
     }

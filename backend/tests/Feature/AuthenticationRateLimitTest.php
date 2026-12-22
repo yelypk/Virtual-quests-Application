@@ -20,6 +20,8 @@ class AuthenticationRateLimitTest extends TestCase
     private function assertLimited(TestResponse $response, int $seconds): void
     {
         $response->assertStatus(429)
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeaderContains('Content-Security-Policy', "frame-ancestors 'none'")
             ->assertHeader('Retry-After', (string) $seconds)
             ->assertHeaderContains('Cache-Control', 'no-store')
             ->assertJsonPath('retry_after', $seconds)

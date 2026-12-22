@@ -23,7 +23,7 @@ The Compose stack is **development only**. PostgreSQL data is in a named volume 
 
 ## Local development without Docker
 
-Install PHP 8.4 (PDO SQLite, mbstring, XML, fileinfo, OpenSSL, curl, ZIP, GD with JPEG/PNG/WebP support), Composer 2 and Node.js 22+.
+Install PHP 8.4 (PDO SQLite, mbstring, XML, fileinfo, OpenSSL, curl, ZIP, GD with JPEG/PNG/WebP support), Composer 2 and Node.js 22.18+ or 24 LTS.
 
 Backend (terminal 1):
 
@@ -58,7 +58,7 @@ php artisan test
 vendor/bin/pint --test
 cd ../frontend
 npm ci
-npm run build
+npm run test:security
 ```
 
 The backend tests use an isolated in-memory SQLite database. The React build performs strict TypeScript checking before bundling.
@@ -79,4 +79,4 @@ No existing production accounts, quests or media are imported automatically. The
 
 ## Deployment notes
 
-Do not deploy Vite's development server, the PHP built-in server, default Compose credentials or `APP_DEBUG=true` publicly. Build the SPA, serve its static files under the same HTTPS origin as Laravel's `/api`, configure the SPA history fallback, use a production PHP server, set `SESSION_SECURE_COOKIE=true`, and keep environment credentials and persistent private media outside the repository. The existing Heroku deployment is not modified by this rewrite.
+See [XSS and browser response security](docs/XSS_CSP.md) for enforced CSP on the built SPA, the preview smoke tests, and the production header include. Do not deploy Vite's development or preview server, the PHP built-in server, default Compose credentials or `APP_DEBUG=true` publicly. Build the SPA, serve its static files under the same HTTPS origin as Laravel's `/api`, configure the SPA history fallback, use a production PHP server, set `SESSION_SECURE_COOKIE=true`, and keep environment credentials and persistent private media outside the repository. The existing Heroku deployment is not modified by this rewrite.

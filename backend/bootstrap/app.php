@@ -2,7 +2,9 @@
 
 use App\Http\Middleware\LimitMediaRequestSize;
 use App\Http\Middleware\RestrictApiFetchSite;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ValidateSpaCsrfToken;
+use App\Security\ResponseHeaders;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->prepend([LimitMediaRequestSize::class, RestrictApiFetchSite::class]);
+        $middleware->prepend([SecurityHeaders::class, LimitMediaRequestSize::class, RestrictApiFetchSite::class]);
         $middleware->web(replace: [ValidateCsrfToken::class => ValidateSpaCsrfToken::class]);
         $middleware->redirectGuestsTo('/auth');
     })
@@ -40,7 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 $response->headers->set('Cache-Control', 'private, no-store');
             }
 
-            return $response;
+            return ResponseHeaders::apply($response);
         });
         $exceptions->shouldRenderJsonWhen(fn ($request, $error) => $request->is('api/*') || $request->expectsJson());
     })->create();
