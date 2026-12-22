@@ -23,9 +23,11 @@ services:
       DB_USERNAME: quests
       DB_PASSWORD: local_quests_dev
       APP_URL: http://localhost:5173
+      VIDEO_SPOOL_DIR: /video-spool
     volumes:
       - ./backend:/app
       - vendor:/app/vendor
+      - video_spool:/video-spool
     working_dir: /app
     command: >
       sh -c 'test -f .env || cp .env.example .env;
@@ -36,8 +38,33 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      video-spool-init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8000:8000"
+  video-spool-init:
+    build: ./video-worker
+    user: "0:0"
+    network_mode: none
+    command: ["sh", "-c", "chown 10001:10001 /spool && chmod 2770 /spool"]
+    volumes:
+      - video_spool:/spool
+  video-worker:
+    build: ./video-worker
+    depends_on:
+      video-spool-init:
+        condition: service_completed_successfully
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 2.0
+    pids_limit: 64
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    volumes:
+      - video_spool:/spool
   frontend:
     image: node:24-bookworm-slim
     environment:
@@ -56,3 +83,4 @@ volumes:
   pgdata:
   vendor:
   node_modules:
+  video_spool:

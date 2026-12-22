@@ -2,12 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\LoginRequest;
+use App\Http\Requests\RegisterRequest;
+use App\Http\Requests\UpdateProfileRequest;
 use App\Models\User;
+use App\Security\AuthenticatedSession;
+use App\Security\AuthenticationRateLimiter;
+use App\Security\PrivateMedia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -19,38 +26,36 @@ class AuthController extends Controller
         ];
     }
 
-    public function register(Request $request)
+    public function register(RegisterRequest $request)
     {
-        $request->merge(['email' => mb_strtolower((string) $request->input('email'))]);
-        $data = $request->validate([
-            'name' => ['required', 'string', 'min:3', 'max:50'],
-            'email' => ['required', 'email', 'max:254', 'unique:users'],
-            'password' => ['required', 'string', 'min:8', 'max:72'],
-        ]);
+        $data = $request->validated();
+        // Treat even a hash-shaped password as plaintext supplied by the user.
+        $data['password'] = Hash::make($data['password']);
         $user = User::create($data);
         Auth::login($user);
-        $request->session()->regenerate();
+        AuthenticatedSession::begin($request);
 
         return response()->json(['data' => self::profile($user)], 201);
     }
 
-    public function login(Request $request)
+    public function login(LoginRequest $request, AuthenticationRateLimiter $limiter)
     {
-        $request->merge(['email' => mb_strtolower((string) $request->input('email'))]);
-        $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string', 'max:72']]);
+        $credentials = $request->validated();
+        $ip = $request->ip() ?? 'unknown';
+        $limiter->reserve($credentials['email'], $ip);
+
         if (! Auth::attempt($credentials)) {
             throw ValidationException::withMessages(['email' => 'Invalid email or password.']);
         }
-        $request->session()->regenerate();
+        $limiter->clearAfterSuccess($credentials['email'], $ip);
+        AuthenticatedSession::begin($request);
 
         return ['data' => self::profile($request->user())];
     }
 
     public function logout(Request $request)
     {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        AuthenticatedSession::end($request);
 
         return response()->noContent();
     }
@@ -60,40 +65,40 @@ class AuthController extends Controller
         return ['data' => self::profile($request->user())];
     }
 
-    public function update(Request $request)
+    public function update(UpdateProfileRequest $request, PrivateMedia $media)
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'min:3', 'max:50'],
-            'avatar' => ['nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:4096'],
-        ]);
-        $user = $request->user();
-        if ($request->hasFile('avatar')) {
-            $previous = $user->avatar_path;
-            $path = $request->file('avatar')->store('avatars', 'local');
-            if (! $path) {
-                throw new RuntimeException('Unable to save avatar.');
+        $data = $request->validated();
+        $path = null;
+        $previous = null;
+        try {
+            $user = DB::transaction(function () use ($request, $data, $media, &$path, &$previous) {
+                $user = User::query()->lockForUpdate()->findOrFail($request->user()->getKey());
+                if ($request->hasFile('avatar')) {
+                    $previous = $user->avatar_path;
+                    $stored = $media->store($request->file('avatar'), 'avatars', 'avatar', (int) config('media.avatar_bytes'));
+                    $path = $stored['path'];
+                    $user->update(['name' => $data['name'], 'avatar_path' => $path]);
+                } else {
+                    $user->update(['name' => $data['name']]);
+                }
+
+                return $user;
+            });
+        } catch (Throwable $error) {
+            if ($path) {
+                $media->remove($path, 'avatars');
             }
-            try {
-                $user->update(['name' => $data['name'], 'avatar_path' => $path]);
-            } catch (\Throwable $error) {
-                Storage::disk('local')->delete($path);
-                throw $error;
-            }
-            if ($previous) {
-                Storage::disk('local')->delete($previous);
-            }
-        } else {
-            $user->update(['name' => $data['name']]);
+            throw $error;
+        }
+        if ($previous) {
+            $media->remove($previous, 'avatars');
         }
 
         return ['data' => self::profile($user)];
     }
 
-    public function avatar(Request $request)
+    public function avatar(Request $request, PrivateMedia $media)
     {
-        $path = $request->user()->avatar_path;
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
-
-        return response()->file(Storage::disk('local')->path($path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return $media->response($request->user()->avatar_path, 'avatars');
     }
 }

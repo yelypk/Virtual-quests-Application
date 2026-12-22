@@ -2,6 +2,10 @@
 
 use Illuminate\Support\Str;
 
+// HTTPS-only cookies outside explicit local development/tests.
+$local = in_array(env('APP_ENV', 'production'), ['local', 'testing'], true);
+$cookieName = env('SESSION_COOKIE', Str::slug((string) env('APP_NAME', 'laravel')).'-session');
+
 return [
 
     /*
@@ -32,7 +36,16 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => max(1, (int) env('SESSION_LIFETIME', 120)),
+
+    // Maximum authenticated age in minutes, even if requests keep the session active.
+    'absolute_lifetime' => max(1, (int) env('SESSION_ABSOLUTE_LIFETIME', 720)),
+
+    // Serialize requests sharing a session identifier, including login/logout.
+    'block' => true,
+    'block_store' => env('SESSION_BLOCK_STORE', env('CACHE_STORE', 'database')),
+    'block_lock_seconds' => 120,
+    'block_wait_seconds' => 5,
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
@@ -47,7 +60,7 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    'encrypt' => true,
 
     /*
     |--------------------------------------------------------------------------
@@ -127,10 +140,9 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
-    ),
+    'cookie' => $local || str_starts_with($cookieName, '__Host-')
+        ? $cookieName
+        : '__Host-'.$cookieName,
 
     /*
     |--------------------------------------------------------------------------
@@ -143,7 +155,7 @@ return [
     |
     */
 
-    'path' => env('SESSION_PATH', '/'),
+    'path' => '/',
 
     /*
     |--------------------------------------------------------------------------
@@ -156,7 +168,7 @@ return [
     |
     */
 
-    'domain' => env('SESSION_DOMAIN'),
+    'domain' => null,
 
     /*
     |--------------------------------------------------------------------------
@@ -169,7 +181,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => ! $local || filter_var(env('SESSION_SECURE_COOKIE', false), FILTER_VALIDATE_BOOLEAN),
 
     /*
     |--------------------------------------------------------------------------
@@ -182,7 +194,7 @@ return [
     |
     */
 
-    'http_only' => env('SESSION_HTTP_ONLY', true),
+    'http_only' => true,
 
     /*
     |--------------------------------------------------------------------------
@@ -199,7 +211,7 @@ return [
     |
     */
 
-    'same_site' => env('SESSION_SAME_SITE', 'lax'),
+    'same_site' => 'lax',
 
     /*
     |--------------------------------------------------------------------------
@@ -212,6 +224,6 @@ return [
     |
     */
 
-    'partitioned' => env('SESSION_PARTITIONED_COOKIE', false),
+    'partitioned' => false,
 
 ];

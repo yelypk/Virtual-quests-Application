@@ -1,0 +1,15 @@
+# For Laravel started directly on the host; only the spool directory is mounted.
+services:
+  video-worker:
+    build: ./video-worker
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 2.0
+    pids_limit: 64
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    volumes:
+      - ./backend/storage/app/video-spool:/spool

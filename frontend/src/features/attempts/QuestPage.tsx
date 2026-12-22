@@ -16,6 +16,7 @@ function TaskInput({ task, value, setValue, disabled }: { task: Task; value: Ans
   }
   const point = value && typeof value === 'object' ? value as Point : null;
   return <>
+    {!task.media_url && task.media_type?.startsWith('video/') && <p className="error" role="status">Відео недоступне: автору потрібно повторно завантажити його.</p>}
     {task.media_url && (task.media_type?.startsWith('video/') ? <video className="task-media" src={task.media_url} controls /> : <div className={'task-image ' + (task.answer_type === 'image_point' ? 'clickable' : '')}>
       <img className="task-media" src={task.media_url} alt="Ілюстрація завдання" onClick={selectPoint} />
       {point && <span className="point" style={{ left: point.x * 100 + '%', top: point.y * 100 + '%' }} />}

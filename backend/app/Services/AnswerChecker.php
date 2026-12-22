@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\AnswerType;
 use App\Models\Task;
+use App\Support\AnswerPayload;
 use Illuminate\Validation\ValidationException;
 
 class AnswerChecker
@@ -15,7 +16,7 @@ class AnswerChecker
         return match ($task->answer_type) {
             AnswerType::Choice => is_string($value) && in_array($value, $task->options ?? [], true)
                 ? $value === $solution['value'] : $this->invalid(),
-            AnswerType::Text => is_string($value) && trim($value) !== '' && mb_strlen($value) <= 1000
+            AnswerType::Text => AnswerPayload::isText($value)
                 ? mb_strtolower(trim($value)) === mb_strtolower(trim($solution['value'])) : $this->invalid(),
             AnswerType::Boolean => is_bool($value) ? $value === $solution['value'] : $this->invalid(),
             AnswerType::ImagePoint => $this->checkPoint($solution, $value),
@@ -24,9 +25,7 @@ class AnswerChecker
 
     private function checkPoint(array $solution, mixed $value): bool
     {
-        if (! is_array($value) || ! isset($value['x'], $value['y'])
-            || ! is_numeric($value['x']) || ! is_numeric($value['y'])
-            || $value['x'] < 0 || $value['x'] > 1 || $value['y'] < 0 || $value['y'] > 1) {
+        if (! AnswerPayload::isPoint($value)) {
             $this->invalid();
         }
 

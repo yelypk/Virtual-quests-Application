@@ -120,7 +120,7 @@ class QuestFlowTest extends TestCase
     public function test_image_point_task_and_private_media(): void
     {
         Storage::fake('local');
-        $image = UploadedFile::fake()->createWithContent('point.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a38sAAAAASUVORK5CYII='));
+        $image = UploadedFile::fake()->image('point.png', 20, 20);
         $author = User::factory()->create();
         $player = User::factory()->create();
         $draft = $this->draft();
