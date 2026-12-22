@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateQuestRequest;
+use App\Http\Requests\ListQuestsRequest;
 use App\Http\Resources\QuestResource;
 use App\Models\Attempt;
 use App\Models\Quest;
@@ -13,14 +14,9 @@ use Illuminate\Support\Facades\Storage;
 
 class QuestController extends Controller
 {
-    public function index(Request $request)
+    public function index(ListQuestsRequest $request)
     {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:120'],
-            'sort' => ['nullable', 'in:rating,rating_asc,newest,title'],
-            'page' => ['nullable', 'integer', 'min:1'],
-            'mine' => ['nullable', 'boolean'],
-        ]);
+        $filters = $request->validated();
         $query = Quest::query()->with('owner')->withCount('tasks')->withAvg('attempts', 'rating');
         if ($request->boolean('mine')) {
             $query->where('owner_id', $request->user()->id);

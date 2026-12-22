@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PaginationRequest;
+use App\Http\Requests\SubmitAnswerRequest;
+use App\Http\Requests\SubmitReviewRequest;
 use App\Http\Resources\AttemptResource;
 use App\Models\Attempt;
 use App\Models\Quest;
@@ -24,10 +27,9 @@ class AttemptController extends Controller
         return new AttemptResource($this->service->status($attempt));
     }
 
-    public function answer(Request $request, Attempt $attempt, int $taskId)
+    public function answer(SubmitAnswerRequest $request, Attempt $attempt, int $taskId)
     {
-        $this->authorizeOwner($request, $attempt);
-        $data = $request->validate(['value' => ['present']]);
+        $data = $request->validated();
 
         return new AttemptResource($this->service->answer($attempt, $taskId, $data['value']));
     }
@@ -39,10 +41,9 @@ class AttemptController extends Controller
         return new AttemptResource($this->service->finish($attempt));
     }
 
-    public function review(Request $request, Attempt $attempt)
+    public function review(SubmitReviewRequest $request, Attempt $attempt)
     {
-        $this->authorizeOwner($request, $attempt);
-        $data = $request->validate(['rating' => ['required', 'integer', 'between:1,5'], 'review' => ['nullable', 'string', 'max:1000']]);
+        $data = $request->validated();
         $attempt = $this->service->status($attempt);
         abort_unless($attempt->finished_at, 409, 'Finish the quest before rating.');
         $attempt->update(['rating' => $data['rating'], 'review' => $data['review'] ?? null]);
@@ -50,7 +51,7 @@ class AttemptController extends Controller
         return new AttemptResource($attempt);
     }
 
-    public function history(Request $request)
+    public function history(PaginationRequest $request)
     {
         $userId = $request->user()->id;
         foreach (Attempt::where('user_id', $userId)->whereNull('finished_at')->where('expires_at', '<=', now())->cursor() as $attempt) {
