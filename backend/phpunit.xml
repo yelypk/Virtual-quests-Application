@@ -23,6 +23,10 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
+        <!-- Regular tests must never use the developer's catalog Redis store. -->
+        <env name="QUEST_CATALOG_CACHE_ENABLED" value="true" force="true"/>
+        <env name="QUEST_CATALOG_CACHE_STORE" value="array" force="true"/>
+        <env name="QUEST_CATALOG_METRICS_ENABLED" value="false" force="true"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>

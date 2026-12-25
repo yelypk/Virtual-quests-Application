@@ -17,3 +17,6 @@ __pycache__/
 
 # Internal technical notes (kept outside the public repository).
 /docs/
+
+# Local patches
+*.patch

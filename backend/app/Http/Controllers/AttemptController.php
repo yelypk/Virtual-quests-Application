@@ -9,6 +9,7 @@ use App\Http\Resources\AttemptResource;
 use App\Models\Attempt;
 use App\Models\Quest;
 use App\Services\AttemptService;
+use App\Services\QuestCatalogCache;
 use Illuminate\Http\Request;
 
 class AttemptController extends Controller
@@ -37,12 +38,15 @@ class AttemptController extends Controller
         return new AttemptResource($this->service->finish($attempt));
     }
 
-    public function review(SubmitReviewRequest $request, Attempt $attempt)
+    public function review(SubmitReviewRequest $request, Attempt $attempt, QuestCatalogCache $cache)
     {
         $data = $request->validated();
         $attempt = $this->service->status($attempt);
         abort_unless($attempt->finished_at, 409, 'Finish the quest before rating.');
         $attempt->update(['rating' => $data['rating'], 'review' => $data['review'] ?? null]);
+        if ($attempt->wasChanged('rating')) {
+            $cache->invalidate();
+        }
 
         return new AttemptResource($attempt);
     }
