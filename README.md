@@ -1,8 +1,10 @@
 # Virtual Quests
 
+<img width="1280" height="587" alt="test" src="https://github.com/user-attachments/assets/e5f2d4a5-1405-4f97-b464-b993d9863e6f" />
+
 A platform for creating and playing interactive, timed multimedia quests with text, multiple-choice, true/false and image-point challenges.
 
-**Stack:** PHP 8.4 / Laravel 12, React / TypeScript / Vite, PostgreSQL or SQLite, Docker and an isolated FFmpeg video worker.
+**Stack:** PHP 8.4/Laravel 12, React/TypeScript/Vite, PostgreSQL, phpredis, Docker and an isolated FFmpeg video worker.
 
 ## Run with Docker (recommended)
 
